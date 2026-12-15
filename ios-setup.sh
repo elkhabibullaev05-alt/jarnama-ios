@@ -14,11 +14,19 @@ done
 setk() { $PB -c "Delete :$1" "$PLIST" 2>/dev/null || true; $PB -c "Add :$1 $2 $3" "$PLIST"; }
 setk CFBundleDisplayName string "Jarnama"
 setk ITSAppUsesNonExemptEncryption bool false
-setk NSCameraUsageDescription string "Камера нужна, чтобы сфотографировать или снять видео для объявления."
-setk NSPhotoLibraryUsageDescription string "Доступ к фото нужен, чтобы добавить снимки в объявление."
-setk NSPhotoLibraryAddUsageDescription string "Разрешите сохранять фото из объявлений."
-setk NSMicrophoneUsageDescription string "Микрофон нужен для записи видео к объявлению."
-setk NSLocationWhenInUseUsageDescription string "Местоположение нужно, чтобы показать объявления рядом с вами."
+setk NSCameraUsageDescription string "РљР°РјРµСЂР° РЅСѓР¶РЅР°, С‡С‚РѕР±С‹ СЃС„РѕС‚РѕРіСЂР°С„РёСЂРѕРІР°С‚СЊ РёР»Рё СЃРЅСЏС‚СЊ РІРёРґРµРѕ РґР»СЏ РѕР±СЉСЏРІР»РµРЅРёСЏ."
+setk NSPhotoLibraryUsageDescription string "Р”РѕСЃС‚СѓРї Рє С„РѕС‚Рѕ РЅСѓР¶РµРЅ, С‡С‚РѕР±С‹ РґРѕР±Р°РІРёС‚СЊ СЃРЅРёРјРєРё РІ РѕР±СЉСЏРІР»РµРЅРёРµ."
+setk NSPhotoLibraryAddUsageDescription string "Р Р°Р·СЂРµС€РёС‚Рµ СЃРѕС…СЂР°РЅСЏС‚СЊ С„РѕС‚Рѕ РёР· РѕР±СЉСЏРІР»РµРЅРёР№."
+setk NSMicrophoneUsageDescription string "РњРёРєСЂРѕС„РѕРЅ РЅСѓР¶РµРЅ РґР»СЏ Р·Р°РїРёСЃРё РІРёРґРµРѕ Рє РѕР±СЉСЏРІР»РµРЅРёСЋ."
+setk NSLocationWhenInUseUsageDescription string "РњРµСЃС‚РѕРїРѕР»РѕР¶РµРЅРёРµ РЅСѓР¶РЅРѕ, С‡С‚РѕР±С‹ РїРѕРєР°Р·Р°С‚СЊ РѕР±СЉСЏРІР»РµРЅРёСЏ СЂСЏРґРѕРј СЃ РІР°РјРё."
+
+# App link kg.jarnama.app://auth brings the user back after Google sign-in in the browser sheet.
+$PB -c "Delete :CFBundleURLTypes" "$PLIST" 2>/dev/null || true
+$PB -c "Add :CFBundleURLTypes array" "$PLIST"
+$PB -c "Add :CFBundleURLTypes:0 dict" "$PLIST"
+$PB -c "Add :CFBundleURLTypes:0:CFBundleURLName string kg.jarnama.app" "$PLIST"
+$PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PLIST"
+$PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string kg.jarnama.app" "$PLIST"
 
 cat > "$APP/App.entitlements" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
