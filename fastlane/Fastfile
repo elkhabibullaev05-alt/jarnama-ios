@@ -5,6 +5,21 @@ APP_ID  = "kg.jarnama.app"
 PROJECT = File.expand_path("../ios/App/App.xcodeproj", __dir__)
 
 platform :ios do
+  # Tells which App Store Connect key the .p8 file belongs to (prints no secrets).
+  lane :diag do
+    [ENV["ASC_KEY_ID"], "K5TGX885AA", "QCF7RP39J6"].uniq.each do |kid|
+      begin
+        Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(
+          key_id: kid, issuer_id: ENV["ASC_ISSUER_ID"], filepath: ENV["ASC_KEY_PATH"]
+        )
+        n = Spaceship::ConnectAPI::App.all.count
+        UI.success("KEY #{kid}: OK, apps=#{n}")
+      rescue => e
+        UI.error("KEY #{kid}: FAIL #{e.message.to_s[0, 150]}")
+      end
+    end
+  end
+
   lane :beta do
     api_key = app_store_connect_api_key(
       key_id: ENV["ASC_KEY_ID"],
