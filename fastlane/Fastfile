@@ -4,25 +4,33 @@ TEAM_ID = "GSX6QM35M8"
 APP_ID  = "kg.jarnama.app"
 PROJECT = File.expand_path("../ios/App/App.xcodeproj", __dir__)
 
-platform :ios do
-  # Tells which App Store Connect key the .p8 file belongs to (prints no secrets).
-  lane :diag do
-    [ENV["ASC_KEY_ID"], "K5TGX885AA", "QCF7RP39J6"].uniq.each do |kid|
-      begin
-        Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(
-          key_id: kid, issuer_id: ENV["ASC_ISSUER_ID"], filepath: ENV["ASC_KEY_PATH"]
-        )
-        n = Spaceship::ConnectAPI::App.all.count
-        puts "::notice::KEY #{kid}: OK, apps=#{n}"
-      rescue => e
-        puts "::warning::KEY #{kid}: FAIL #{e.message.to_s[0, 150]}"
-      end
+# Key IDs are public; the .p8 file decides which one works. Admin keys first.
+KEY_IDS = ["Z6Q39N46FY", "K5TGX885AA", "QCF7RP39J6"]
+
+def working_key_id
+  ([ENV["ASC_KEY_ID"]] + KEY_IDS).compact.uniq.each do |kid|
+    begin
+      Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(
+        key_id: kid, issuer_id: ENV["ASC_ISSUER_ID"], filepath: ENV["ASC_KEY_PATH"]
+      )
+      Spaceship::ConnectAPI::App.all
+      puts "::notice::KEY #{kid}: OK"
+      return kid
+    rescue => e
+      puts "::warning::KEY #{kid}: FAIL #{e.message.to_s[0, 80]}"
     end
+  end
+  UI.user_error!("No key ID matches the .p8 file")
+end
+
+platform :ios do
+  lane :diag do
+    working_key_id
   end
 
   lane :beta do
     api_key = app_store_connect_api_key(
-      key_id: ENV["ASC_KEY_ID"],
+      key_id: working_key_id,
       issuer_id: ENV["ASC_ISSUER_ID"],
       key_filepath: ENV["ASC_KEY_PATH"],
       in_house: false
