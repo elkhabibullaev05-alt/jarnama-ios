@@ -50,6 +50,8 @@ jobs:
         run: |
           export ASC_KEY_PATH=~/private_keys/AuthKey.p8
           command -v fastlane || brew install fastlane
+          echo "key file lines: $(wc -l < $ASC_KEY_PATH), key id length: ${#ASC_KEY_ID}, issuer length: ${#ASC_ISSUER_ID}"
+          fastlane diag || true
           fastlane beta
 
       - name: Clean up
