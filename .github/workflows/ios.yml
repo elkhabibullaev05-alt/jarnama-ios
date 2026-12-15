@@ -9,8 +9,6 @@ jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 60
-    env:
-      TEAM_ID: GSX6QM35M8
     steps:
       - uses: actions/checkout@v4
 
@@ -29,7 +27,7 @@ jobs:
           bash ios-setup.sh
           npx cap sync ios
 
-      - name: Check secrets
+      - name: Write API key
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -39,41 +37,23 @@ jobs:
             echo "::error::ASC_KEY_ID, ASC_ISSUER_ID va ASC_KEY_P8 secretlari qo'yilmagan"; exit 1
           fi
           mkdir -p ~/private_keys
-          printf '%s\n' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > ~/private_keys/AuthKey.p8
+          head -1 ~/private_keys/AuthKey.p8 | grep -q "BEGIN PRIVATE KEY" || { echo "::error::ASC_KEY_P8 .p8 fayl matni emas"; exit 1; }
 
-      - name: Archive
+      - name: Build and upload with fastlane
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_HIDE_CHANGELOG: "1"
         run: |
-          cd ios/App
-          if [ -d App.xcworkspace ]; then TARGET="-workspace App.xcworkspace"; else TARGET="-project App.xcodeproj"; fi
-          xcodebuild $TARGET -scheme App -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
-            DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Automatic \
-            CODE_SIGN_ENTITLEMENTS=App/App.entitlements \
-            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath ~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
-            -authenticationKeyID $ASC_KEY_ID \
-            -authenticationKeyIssuerID $ASC_ISSUER_ID
+          export ASC_KEY_PATH=~/private_keys/AuthKey.p8
+          command -v fastlane || brew install fastlane
+          fastlane beta
 
-      - name: Upload to TestFlight
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-        run: |
-          cd ios/App
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -exportOptionsPlist ExportOptions.plist \
-            -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath ~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
-            -authenticationKeyID $ASC_KEY_ID \
-            -authenticationKeyIssuerID $ASC_ISSUER_ID
-
-      - name: Remove key
+      - name: Clean up
         if: always()
-        run: rm -rf ~/private_keys
+        run: |
+          rm -rf ~/private_keys certs
+          security delete-keychain ci.keychain 2>/dev/null || true
