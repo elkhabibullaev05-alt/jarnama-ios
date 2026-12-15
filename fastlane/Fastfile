@@ -13,9 +13,9 @@ platform :ios do
           key_id: kid, issuer_id: ENV["ASC_ISSUER_ID"], filepath: ENV["ASC_KEY_PATH"]
         )
         n = Spaceship::ConnectAPI::App.all.count
-        UI.success("KEY #{kid}: OK, apps=#{n}")
+        puts "::notice::KEY #{kid}: OK, apps=#{n}"
       rescue => e
-        UI.error("KEY #{kid}: FAIL #{e.message.to_s[0, 150]}")
+        puts "::warning::KEY #{kid}: FAIL #{e.message.to_s[0, 150]}"
       end
     end
   end
