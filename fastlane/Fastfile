@@ -1,0 +1,55 @@
+default_platform(:ios)
+
+TEAM_ID = "GSX6QM35M8"
+APP_ID  = "kg.jarnama.app"
+PROJECT = File.expand_path("../ios/App/App.xcodeproj", __dir__)
+
+platform :ios do
+  lane :beta do
+    api_key = app_store_connect_api_key(
+      key_id: ENV["ASC_KEY_ID"],
+      issuer_id: ENV["ASC_ISSUER_ID"],
+      key_filepath: ENV["ASC_KEY_PATH"],
+      in_house: false
+    )
+
+    # Temporary keychain for this CI run.
+    create_keychain(
+      name: "ci.keychain", password: "ci-pass",
+      default_keychain: true, unlock: true, timeout: 3600, lock_when_sleeps: false
+    )
+
+    # A fresh CI machine has no private key for older certificates, so remove
+    # old distribution certificates (they only serve this CI) and make a new one.
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+    Spaceship::ConnectAPI::Certificate.all.each do |c|
+      next unless %w[DISTRIBUTION IOS_DISTRIBUTION].include?(c.certificate_type)
+      UI.message("Revoking old distribution certificate #{c.id}")
+      c.delete!
+    end
+
+    cert(
+      api_key: api_key, development: false, force: true,
+      keychain_path: File.expand_path("~/Library/Keychains/ci.keychain-db"),
+      keychain_password: "ci-pass", output_path: "certs"
+    )
+    sigh(api_key: api_key, app_identifier: APP_ID, force: true, output_path: "certs")
+    profile_name = lane_context[SharedValues::SIGH_NAME]
+
+    update_code_signing_settings(
+      path: PROJECT, use_automatic_signing: false, team_id: TEAM_ID,
+      targets: ["App"], code_sign_identity: "Apple Distribution",
+      profile_name: profile_name, bundle_identifier: APP_ID,
+      entitlements_file_path: "App/App.entitlements"
+    )
+
+    build_app(
+      project: PROJECT, scheme: "App", configuration: "Release",
+      export_method: "app-store", output_directory: "build", clean: true,
+      xcargs: "MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=#{ENV['BUILD_NUMBER']}",
+      export_options: { provisioningProfiles: { APP_ID => profile_name } }
+    )
+
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+end
