@@ -22,7 +22,10 @@ jobs:
 
       - name: Create iOS project
         run: |
-          npm install
+          npm install --legacy-peer-deps
+          # the Apple sign-in plugin pins Capacitor 7 for Swift packages; it works with 9
+          sed -i '' 's/capacitor-swift-pm.git", from: "7.0.0"/capacitor-swift-pm.git", from: "9.0.0"/' node_modules/@capacitor-community/apple-sign-in/Package.swift
+          grep capacitor-swift-pm node_modules/@capacitor-community/apple-sign-in/Package.swift
           npx cap add ios
           bash ios-setup.sh
           npx cap sync ios
@@ -50,8 +53,6 @@ jobs:
         run: |
           export ASC_KEY_PATH=~/private_keys/AuthKey.p8
           command -v fastlane || brew install fastlane
-          echo "key file lines: $(wc -l < $ASC_KEY_PATH), key id length: ${#ASC_KEY_ID}, issuer length: ${#ASC_ISSUER_ID}"
-          fastlane diag || true
           fastlane beta
 
       - name: Clean up
