@@ -41,9 +41,13 @@ jobs:
           assert len(targets)==1
           app='apps/'+targets[0]['id']+'/'
           def report(*args):print('APP_CHECK',*args)
-          builds=get('builds?filter%5Bapp%5D='+targets[0]['id']+'&limit=10')
-          report('build count',len(builds))
-          for b in builds: report('processing',b['attributes']['processingState'],b['attributes']['expired'])
-          report('pre-release count',len(get(app+'preReleaseVersions') or []))
-          report('other app count',len([a for a in get('apps?limit=200&fields%5Bapps%5D=bundleId') if a['id'] not in [targets[0]['id'],'6847535132']]))
+          uploads=get(app+'buildUploads?limit=20')
+          if uploads is not None:
+              report('UPLOAD_COUNT',len(uploads))
+              for upload in uploads[:4]:
+                  status=upload['attributes'].get('state',{})
+                  report('UPLOAD_STATE',status.get('state') if isinstance(status,dict) else str(status)[:30])
+          for k in ['betaGroups','builds','preReleaseVersions']:
+              result=get(app+k)
+              if result is not None: report(k,len(result))
           PY
