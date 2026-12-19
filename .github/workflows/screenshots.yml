@@ -3,8 +3,6 @@ on:
   pull_request:
     branches: [main]
     paths: [.github/workflows/screenshots.yml]
-  push:
-    branches: [app-store-screenshots]
 permissions:
   contents: read
 jobs:
@@ -36,21 +34,21 @@ jobs:
           npx cap sync ios
 
 
-      - name: Build simulator app and capture both screen sizes
+      - name: Build simulator app and capture required iPhone screen
         run: |
           set -euo pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" || { tail -50 "$RUNNER_TEMP/build.log"; exit 1; }
           mkdir screenshots
           xcrun simctl list devices available
-          for kind in iphone ipad; do
-            if [[ "$kind" == iphone ]]; then pattern='iPhone (17 Pro Max|16 Pro Max|15 Pro Max|14 Pro Max)'; else pattern='iPad Pro 13-inch'; fi
+          for kind in iphone; do
+            if [[ "$kind" == iphone ]]; then pattern='^iPhone (17 Pro|16 Pro|15 Pro|14 Pro|16|15|17)$'; else pattern='iPad Pro 13-inch'; fi
             udid=$(xcrun simctl list devices available -j | jq -r --arg p "$pattern" '[.devices[][] | select(.name | test($p))][0].udid')
             test "$udid" != null
             xcrun simctl bootstatus "$udid" -b
             xcrun simctl install "$udid" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app"
             xcrun simctl launch "$udid" kg.jarnama.app
             sleep 22
-            xcrun simctl io "$udid" screenshot "screenshots/$kind.png"
+            xcrun simctl io "$udid" screenshot "screenshots/iphone-medium.png"
             xcrun simctl shutdown "$udid"
           done
       - uses: actions/upload-artifact@v4
