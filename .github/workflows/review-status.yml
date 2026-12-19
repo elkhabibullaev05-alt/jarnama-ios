@@ -1,0 +1,49 @@
+name: Jarnama iOS review status
+on:
+  push:
+    branches: [jarnama-review-status-1219]
+    paths: [.github/workflows/review-status.yml]
+permissions: {}
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read only Jarnama iOS 1.0 from App Store Connect
+        env:
+          KEYID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          /usr/bin/python3 - <<'PY'
+          import os, json, time, base64, http.client
+          from cryptography.hazmat.primitives import hashes, serialization
+          from cryptography.hazmat.primitives.asymmetric import ec, utils
+          def enc(b):
+              return base64.urlsafe_b64encode(b).rstrip(b'=')
+          def part(obj):
+              return enc(json.dumps(obj,separators=(',',':')).encode())
+          now=int(time.time())
+          msg=part(dict(alg='ES256',kid=os.environ['KEYID'],typ='JWT'))+b'.'+part(dict(iss=os.environ['ISSUER'],iat=now-5,exp=now+120,aud='appstoreconnect-v1'))
+          key=serialization.load_pem_private_key(os.environ.pop('P8').strip().encode(),password=None)
+          sig=key.sign(msg,ec.ECDSA(hashes.SHA256()))
+          token=(msg+b'.'+enc(b''.join(n.to_bytes(32,'big') for n in utils.decode_dss_signature(sig)))).decode()
+          def get(path):
+              c=http.client.HTTPSConnection('api.appstoreconnect.apple.com',timeout=20)
+              c.request('GET','/v1/'+path,headers={'Authorization':'Bearer '+token})
+              res=c.getresponse()
+              if res.status!=200:
+                  print('APPLE_HTTP',res.status)
+                  raise SystemExit(1)
+              return json.load(res)['data']
+          app='apps/6847535132/'
+          for v in get(app+'appStoreVersions?filter%5Bplatform%5D=IOS'):
+              a=v['attributes']
+              if a['versionString']=='1.0':
+                  print('JARNAMA_STATE',a.get('appStoreState'),a.get('appVersionState'),a.get('releaseType'))
+                  print('JARNAMA_BUILD',get('appStoreVersions/'+v['id']+'/build')['attributes']['version'])
+          for row in get(app+'reviewSubmissions'):
+              a=row['attributes']
+              if a.get('platform')=='IOS':
+                  print('JARNAMA_REVIEW',a.get('state'),a.get('submittedDate'))
+          PY
