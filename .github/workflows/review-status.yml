@@ -1,4 +1,4 @@
-name: Jarnama iOS review status
+name: iOS submission readiness
 on:
   push:
     branches: [jarnama-review-status-1219]
@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Read only Jarnama iOS 1.0 from App Store Connect
+      - name: Read selected app readiness only from App Store Connect
         env:
           KEYID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
@@ -33,17 +33,30 @@ jobs:
               c.request('GET','/v1/'+path,headers={'Authorization':'Bearer '+token})
               res=c.getresponse()
               if res.status!=200:
-                  print('APPLE_HTTP',res.status)
-                  raise SystemExit(1)
+                  print('APPLE_HTTP',res.status,path.split('/')[2].split('?')[0])
+                  return None
               return json.load(res)['data']
-          app='apps/6847535132/'
-          for v in get(app+'appStoreVersions?filter%5Bplatform%5D=IOS'):
+          import hashlib
+          targets=[a for a in get('apps?limit=200&fields%5Bapps%5D=bundleId') if hashlib.sha256((a['id']+':'+a['attributes']['bundleId']).encode()).hexdigest()=='0ab35e88e42bd7a2314a952d16be3779c74600db7a9b167a430530d1dfbe7892']
+          assert len(targets)==1
+          app='apps/'+targets[0]['id']+'/'
+          def report(*args):print('APP_CHECK',*args)
+          versions=get(app+'appStoreVersions?filter%5Bplatform%5D=IOS')
+          report('versions',len(versions))
+          for v in versions[:1]:
               a=v['attributes']
-              if a['versionString']=='1.0':
-                  print('JARNAMA_STATE',a.get('appStoreState'),a.get('appVersionState'),a.get('releaseType'))
-                  print('JARNAMA_BUILD',get('appStoreVersions/'+v['id']+'/build')['attributes']['version'])
-          for row in get(app+'reviewSubmissions'):
-              a=row['attributes']
-              if a.get('platform')=='IOS':
-                  print('JARNAMA_REVIEW',a.get('state'),a.get('submittedDate'))
+              report('state',a.get('appStoreState'),a.get('releaseType'),bool(a.get('copyright')))
+              root='appStoreVersions/'+v['id']+'/'
+              b=get(root+'build')
+              report('build selected',bool(b))
+              for loc in get(root+'appStoreVersionLocalizations') or []:
+                  report('missing',*[k for k in ['description','keywords','supportUrl'] if not loc['attributes'].get(k)])
+                  sets=get('appStoreVersionLocalizations/'+loc['id']+'/appScreenshotSets') or []
+                  report('screenshots',len(sets))
+              report('review contacts',bool(get(root+'appStoreReviewDetail')))
+          report('builds',*[b['attributes'].get('processingState') for b in (get(app+'builds?limit=4') or [])])
+          report('rights',bool(targets and get('apps/'+targets[0]['id'])['attributes'].get('contentRightsDeclaration')))
+          for i in (get(app+'appInfos') or [])[:1]:
+              report('category',bool(get('appInfos/'+i['id']+'/primaryCategory')))
+              for l in get('appInfos/'+i['id']+'/appInfoLocalizations') or []: report('privacy URL',bool(l['attributes'].get('privacyPolicyUrl')))
           PY
