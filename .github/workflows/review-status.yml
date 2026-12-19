@@ -41,22 +41,9 @@ jobs:
           assert len(targets)==1
           app='apps/'+targets[0]['id']+'/'
           def report(*args):print('APP_CHECK',*args)
-          versions=get(app+'appStoreVersions?filter%5Bplatform%5D=IOS')
-          report('versions',len(versions))
-          for v in versions[:1]:
-              a=v['attributes']
-              report('state',a.get('appStoreState'),a.get('releaseType'),bool(a.get('copyright')))
-              root='appStoreVersions/'+v['id']+'/'
-              b=get(root+'build')
-              report('build selected',bool(b))
-              for loc in get(root+'appStoreVersionLocalizations') or []:
-                  report('missing',*[k for k in ['description','keywords','supportUrl'] if not loc['attributes'].get(k)])
-                  sets=get('appStoreVersionLocalizations/'+loc['id']+'/appScreenshotSets') or []
-                  report('screenshots',len(sets))
-              report('review contacts',bool(get(root+'appStoreReviewDetail')))
-          report('builds',*[b['attributes'].get('processingState') for b in (get(app+'builds?limit=4') or [])])
-          report('rights',bool(targets and get('apps/'+targets[0]['id'])['attributes'].get('contentRightsDeclaration')))
-          for i in (get(app+'appInfos') or [])[:1]:
-              report('category',bool(get('appInfos/'+i['id']+'/primaryCategory')))
-              for l in get('appInfos/'+i['id']+'/appInfoLocalizations') or []: report('privacy URL',bool(l['attributes'].get('privacyPolicyUrl')))
+          builds=get('builds?filter%5Bapp%5D='+targets[0]['id']+'&limit=10')
+          report('build count',len(builds))
+          for b in builds: report('processing',b['attributes']['processingState'],b['attributes']['expired'])
+          report('pre-release count',len(get(app+'preReleaseVersions') or []))
+          report('other app count',len([a for a in get('apps?limit=200&fields%5Bapps%5D=bundleId') if a['id'] not in [targets[0]['id'],'6847535132']]))
           PY
