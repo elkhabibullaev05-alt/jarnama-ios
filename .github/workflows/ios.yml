@@ -3,7 +3,7 @@ name: iOS TestFlight
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [testflight/redesign]
 
 jobs:
   build:
@@ -19,6 +19,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      - name: Checkout approved redesign source
+        uses: actions/checkout@v4
+        with:
+          repository: elkhabibullaev05-alt/elkhabibullaev05-alt.github.io
+          ref: 911d030359a6af755dc43d2a65a1ee214a623e3f
+          path: web-preview
+          persist-credentials: false
+
+      - name: Prepare isolated bundled web assets
+        run: |
+          rsync -a --exclude='.*' web-preview/ www/
+          test -s www/index.html
+          test -s www/app.js
+          test -s www/backend.js
+          grep -q 'jn-hero-post' www/index.html
+          ruby -c fastlane/Fastfile
+          if grep -q 'c.delete!' fastlane/Fastfile; then exit 1; fi
 
       - name: Create iOS project
         run: |
