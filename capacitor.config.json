@@ -2,12 +2,8 @@
   "appId": "kg.jarnama.app",
   "appName": "Jarnama",
   "webDir": "www",
-  "server": {
-    "url": "https://elkhabibullaev05-alt.github.io",
-    "iosScheme": "https"
-  },
   "ios": {
     "contentInset": "automatic",
-    "backgroundColor": "#d8102a"
+    "backgroundColor": "#f8f7f4"
   }
 }
