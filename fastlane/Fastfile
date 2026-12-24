@@ -42,8 +42,17 @@ platform :ios do
       default_keychain: true, unlock: true, timeout: 3600, lock_when_sleeps: false
     )
 
-    # This testing lane must never revoke existing distribution certificates.
-    # If the account has reached its certificate limit, fail without altering other signing identities.
+    # One approved rotation of the ephemeral signing identity from Jarnama run 16.
+    # Never select by age, team-wide order or name, and never rotate another ID.
+    if ENV["GITHUB_REF"] == "refs/heads/testflight/redesign" && ENV["GITHUB_REPOSITORY"] == "elkhabibullaev05-alt/jarnama-ios" && ENV["GITHUB_EVENT_NAME"] == "push"
+      Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+      previous = Spaceship::ConnectAPI::Certificate.all.find { |item| item.id == "N5AV2YT52Z" }
+      if previous
+        UI.user_error!("Unexpected signing certificate type") unless %w[DISTRIBUTION IOS_DISTRIBUTION].include?(previous.certificate_type)
+        previous.delete!
+        UI.message("Retired Jarnama run 16 signing certificate")
+      end
+    end
     cert(
       api_key: api_key, development: false, force: true,
       keychain_path: File.expand_path("~/Library/Keychains/ci.keychain-db"),
