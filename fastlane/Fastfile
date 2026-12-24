@@ -42,21 +42,14 @@ platform :ios do
       default_keychain: true, unlock: true, timeout: 3600, lock_when_sleeps: false
     )
 
-    # A fresh CI machine has no private key for older certificates, so remove
-    # old distribution certificates (they only serve this CI) and make a new one.
-    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
-    Spaceship::ConnectAPI::Certificate.all.each do |c|
-      next unless %w[DISTRIBUTION IOS_DISTRIBUTION].include?(c.certificate_type)
-      UI.message("Revoking old distribution certificate #{c.id}")
-      c.delete!
-    end
-
+    # This testing lane must never revoke existing distribution certificates.
+    # If the account has reached its certificate limit, fail without altering other signing identities.
     cert(
       api_key: api_key, development: false, force: true,
       keychain_path: File.expand_path("~/Library/Keychains/ci.keychain-db"),
       keychain_password: "ci-pass", output_path: "certs"
     )
-    sigh(api_key: api_key, app_identifier: APP_ID, force: true, output_path: "certs")
+    sigh(api_key: api_key, app_identifier: APP_ID, force: true, provisioning_name: "Jarnama TestFlight Redesign", output_path: "certs")
     profile_name = lane_context[SharedValues::SIGH_NAME]
 
     update_code_signing_settings(
@@ -69,7 +62,7 @@ platform :ios do
     build_app(
       project: PROJECT, scheme: "App", configuration: "Release",
       export_method: "app-store", output_directory: "build", clean: true,
-      xcargs: "MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=#{ENV['BUILD_NUMBER']}",
+      xcargs: "MARKETING_VERSION=1.1 CURRENT_PROJECT_VERSION=#{ENV['BUILD_NUMBER']}",
       export_options: { provisioningProfiles: { APP_ID => profile_name } }
     )
 
